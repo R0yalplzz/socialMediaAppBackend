@@ -1,7 +1,7 @@
 import expressAsyncHandler from "express-async-handler";
 import { Conversation, Message } from "../schema/model.js";
 import HttpError from "../models/errorModels.js";
-import { getReceiverSocketId } from "../socket/socket.js";
+import { getReceiverSocketId, io } from "../socket/socket.js";
 
 export const createMessageController = expressAsyncHandler(
   async (req, res, next) => {
@@ -21,15 +21,18 @@ export const createMessageController = expressAsyncHandler(
       senderId: req.user,
       text: messageBody,
     });
-    await Conversation.updateOne({
-      lastMessage: { text: messageBody, senderId: req.user },
+    await Conversation.findByIdAndUpdate(conversation._id, {
+      lastMessage: {
+        text: messageBody,
+        senderId: req.user,
+      },
     });
 
     const receiverSocketId = getReceiverSocketId(receiverId);
     if (receiverSocketId) {
       io.to(receiverSocketId).emit("newMessage", newMessage);
     }
-    res.json(newMessage);
+    res.status(201).json(newMessage);
   },
 );
 
